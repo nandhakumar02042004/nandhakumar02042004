@@ -1,27 +1,54 @@
-name: Update profile
+name: Update GitHub Profile
+
 on:
   workflow_dispatch:
+
   push:
-    branches: [main]
+    branches:
+      - main
+
   schedule:
-    - cron: '17 * * * *'
+    - cron: "17 * * * *"
+
 permissions:
   contents: write
-concurrency: profile-refresh
+
+concurrency:
+  group: github-profile-update
+  cancel-in-progress: false
+
 jobs:
-  refresh:
+  update-profile:
+    if: github.ref == 'refs/heads/main'
+
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+
+    timeout-minutes: 45
+
     steps:
-      - uses: actions/checkout@v4
-      - run: python3 update.py
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate GitHub analytics
         env:
-          GH_TOKEN: ${{ github.token }}
-      - run: |
+          GH_TOKEN: ${{ secrets.PROFILE_TOKEN }}
+        run: python update.py
+
+      - name: Commit dashboard updates
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add dashboard.svg
+
           if ! git diff --cached --quiet; then
-            git commit -m "Refresh public profile metrics"
+            git commit -m "Update GitHub profile analytics"
             git push
+          else
+            echo "No changes detected."
           fi
